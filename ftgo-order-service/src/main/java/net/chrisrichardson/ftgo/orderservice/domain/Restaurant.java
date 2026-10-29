@@ -4,7 +4,11 @@ import net.chrisrichardson.ftgo.kitchenservice.api.TicketDetails;
 import net.chrisrichardson.ftgo.orderservice.api.events.OrderDomainEvent;
 
 import javax.persistence.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Entity
@@ -31,7 +35,12 @@ public class Restaurant {
   }
 
   public List<OrderDomainEvent> reviseMenu(List<MenuItem> revisedMenu) {
-    throw new UnsupportedOperationException();
+    Map<String, MenuItem> itemsByName = new LinkedHashMap<>();
+    for (MenuItem item : revisedMenu) {
+      itemsByName.putIfAbsent(item.getName(), item);
+    }
+    this.menuItems = new ArrayList<>(itemsByName.values());
+    return Collections.emptyList();
   }
 
   public void verifyRestaurantDetails(TicketDetails ticketDetails) {
