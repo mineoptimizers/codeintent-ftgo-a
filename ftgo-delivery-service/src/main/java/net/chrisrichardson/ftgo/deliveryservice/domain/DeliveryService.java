@@ -2,6 +2,7 @@ package net.chrisrichardson.ftgo.deliveryservice.domain;
 
 import net.chrisrichardson.ftgo.common.Address;
 import net.chrisrichardson.ftgo.deliveryservice.api.web.ActionInfo;
+import net.chrisrichardson.ftgo.deliveryservice.api.web.CourierAvailability;
 import net.chrisrichardson.ftgo.deliveryservice.api.web.DeliveryInfo;
 import net.chrisrichardson.ftgo.deliveryservice.api.web.DeliveryStatus;
 import org.springframework.dao.DuplicateKeyException;
@@ -92,6 +93,11 @@ public class DeliveryService {
       noteUnavailable(courierId);
   }
 
+
+  @Transactional
+  public Optional<CourierAvailability> getCourierAvailability(long courierId) {
+    return courierRepository.findById(courierId).map(courier -> new CourierAvailability(courier.isAvailable()));
+  }
 
   // getCourierRoute()
 
