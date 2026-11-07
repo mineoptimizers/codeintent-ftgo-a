@@ -3,6 +3,7 @@ package net.chrisrichardson.ftgo.consumerservice.web;
 public class CreateConsumerResponse {
   private long consumerId;
 
+  @com.fasterxml.jackson.annotation.JsonProperty("id")
   public long getConsumerId() {
     return consumerId;
   }
