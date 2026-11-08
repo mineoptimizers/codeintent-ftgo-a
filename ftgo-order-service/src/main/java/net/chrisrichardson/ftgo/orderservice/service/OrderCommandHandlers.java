@@ -83,7 +83,7 @@ public class OrderCommandHandlers {
     long orderId = cm.getCommand().getOrderId();
     OrderRevision revision = cm.getCommand().getRevision();
     try {
-      return orderService.beginReviseOrder(orderId, revision).map(result -> withSuccess(new BeginReviseOrderReply(result.getChange().getNewOrderTotal()))).orElseGet(CommandHandlerReplyBuilder::withFailure);
+      return orderService.beginReviseOrder(orderId, revision).map(result -> withSuccess(new BeginReviseOrderReply(result.getChange().getDelta()))).orElseGet(CommandHandlerReplyBuilder::withFailure);
     } catch (UnsupportedStateTransitionException e) {
       return withFailure();
     }
