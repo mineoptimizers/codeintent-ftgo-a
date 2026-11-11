@@ -1,19 +1,28 @@
 package net.chrisrichardson.ftgo.restaurantservice.web;
 
+import net.chrisrichardson.ftgo.restaurantservice.domain.MenuItem;
 import net.chrisrichardson.ftgo.restaurantservice.domain.Restaurant;
+import net.chrisrichardson.ftgo.restaurantservice.domain.RestaurantMenu;
 import net.chrisrichardson.ftgo.restaurantservice.domain.RestaurantService;
 import net.chrisrichardson.ftgo.restaurantservice.domain.CreateRestaurantRequest;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.ArrayList;
+import java.util.List;
 
 @RestController
 @RequestMapping(path = "/restaurants")
 public class RestaurantController {
 
-  @Autowired
+  private static final int MAX_MENU_ITEMS = 10;
+
   private RestaurantService restaurantService;
+
+  public RestaurantController(RestaurantService restaurantService) {
+    this.restaurantService = restaurantService;
+  }
 
   @RequestMapping(method = RequestMethod.POST)
   public CreateRestaurantResponse create(@RequestBody CreateRestaurantRequest request) {
@@ -29,7 +38,9 @@ public class RestaurantController {
   }
 
   private GetRestaurantResponse makeGetRestaurantResponse(Restaurant r) {
-    return new GetRestaurantResponse(r.getId(), r.getName());
+    List<MenuItem> menuItems = r.getMenu().getMenuItems();
+    List<MenuItem> responseItems = new ArrayList<>(menuItems.subList(0, Math.min(menuItems.size(), MAX_MENU_ITEMS)));
+    return new GetRestaurantResponse(r.getId(), r.getName(), new RestaurantMenu(responseItems));
   }
 
 
