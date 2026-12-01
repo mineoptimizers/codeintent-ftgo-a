@@ -23,11 +23,17 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.test.context.junit4.SpringRunner;
 
+import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 
 @RunWith(SpringRunner.class)
 @SpringBootTest(classes = KitchenServiceInMemoryIntegrationTest.TestConfiguration.class,
@@ -67,6 +73,18 @@ public class KitchenServiceInMemoryIntegrationTest {
   @Autowired
   private RestaurantRepository restaurantRepository;
 
+  @Autowired
+  private KitchenService kitchenService;
+
+  @Autowired
+  private TicketRepository ticketRepository;
+
+  @Autowired
+  private JdbcTemplate jdbcTemplate;
+
+  @Autowired
+  private TransactionTemplate transactionTemplate;
+
   @Test
   public void shouldCreateTicket() {
 
@@ -87,6 +105,54 @@ public class KitchenServiceInMemoryIntegrationTest {
 
     testMessageConsumer.assertHasReplyTo(messageId);
 
+  }
+
+  @Test
+  public void shouldGiveTicketItsOwnId() {
+    long orderId = 1001;
+
+    Ticket ticket = kitchenService.createTicket(1L, orderId, new TicketDetails(Collections.emptyList()));
+
+    assertNotNull(ticket.getId());
+    Ticket saved = ticketRepository.findById(ticket.getId()).get();
+    assertEquals(Long.valueOf(orderId), saved.getOrderId());
+  }
+
+  @Test
+  public void shouldFindTicketsByOrderIdWhenTicketAndOrderIdsDiffer() {
+    long restaurantId = 1L;
+    // The second order's ID is the first ticket's ID, so a lookup by ticket ID would find the wrong ticket
+    Ticket first = kitchenService.createTicket(restaurantId, System.currentTimeMillis(), new TicketDetails(Collections.emptyList()));
+    long secondOrderId = first.getId();
+    Ticket second = kitchenService.createTicket(restaurantId, secondOrderId, new TicketDetails(Collections.emptyList()));
+    inTransaction(() -> kitchenService.confirmCreateTicket(first.getId()));
+    inTransaction(() -> kitchenService.confirmCreateTicket(second.getId()));
+
+    kitchenService.accept(secondOrderId, LocalDateTime.now().plusHours(1));
+    assertEquals("[not accepted, accepted]", "[" + acceptance(first) + ", " + acceptance(second) + "]");
+
+    inTransaction(() -> kitchenService.beginReviseOrder(restaurantId, secondOrderId, Collections.emptyList()));
+    assertEquals("[AWAITING_ACCEPTANCE, REVISION_PENDING]", "[" + state(first) + ", " + state(second) + "]");
+    inTransaction(() -> kitchenService.undoBeginReviseOrder(restaurantId, secondOrderId));
+
+    inTransaction(() -> kitchenService.cancelTicket(restaurantId, secondOrderId));
+    assertEquals("[AWAITING_ACCEPTANCE, CANCEL_PENDING]", "[" + state(first) + ", " + state(second) + "]");
+  }
+
+  private void inTransaction(Runnable action) {
+    transactionTemplate.execute(status -> {
+      action.run();
+      return null;
+    });
+  }
+
+  private String state(Ticket ticket) {
+    return jdbcTemplate.queryForObject("select state from tickets where id = ?", String.class, ticket.getId());
+  }
+
+  private String acceptance(Ticket ticket) {
+    return jdbcTemplate.queryForObject("select accept_time from tickets where id = ?", java.sql.Timestamp.class, ticket.getId())
+            == null ? "not accepted" : "accepted";
   }
 
   private Map<String, String> withSagaCommandHeaders() {

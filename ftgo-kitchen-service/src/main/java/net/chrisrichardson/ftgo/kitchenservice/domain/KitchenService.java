@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 public class KitchenService {
 
@@ -33,17 +34,20 @@ public class KitchenService {
     restaurant.reviseMenu(revisedMenu);
   }
 
-  public Ticket createTicket(long restaurantId, Long ticketId, TicketDetails ticketDetails) {
-    ResultWithDomainEvents<Ticket, TicketDomainEvent> rwe = Ticket.create(restaurantId, ticketId, ticketDetails);
+  public Ticket createTicket(long restaurantId, Long orderId, TicketDetails ticketDetails) {
+    // A repeated CreateTicket for the same order returns the order's existing ticket
+    Optional<Ticket> existing = ticketRepository.findByOrderId(orderId);
+    if (existing.isPresent())
+      return existing.get();
+    ResultWithDomainEvents<Ticket, TicketDomainEvent> rwe = Ticket.create(restaurantId, orderId, ticketDetails);
     ticketRepository.save(rwe.result);
     domainEventPublisher.publish(rwe.result, rwe.events);
     return rwe.result;
   }
 
   @Transactional
-  public void accept(long ticketId, LocalDateTime readyBy) {
-    Ticket ticket = ticketRepository.findById(ticketId)
-            .orElseThrow(() -> new TicketNotFoundException(ticketId));
+  public void accept(long orderId, LocalDateTime readyBy) {
+    Ticket ticket = findTicketForOrder(orderId);
     List<TicketDomainEvent> events = ticket.accept(readyBy);
     domainEventPublisher.publish(ticket, events);
   }
@@ -55,65 +59,63 @@ public class KitchenService {
     domainEventPublisher.publish(ro, events);
   }
 
-  public void cancelCreateTicket(Long ticketId) {
-    Ticket ro = ticketRepository.findById(ticketId)
-            .orElseThrow(() -> new TicketNotFoundException(ticketId));
+  public void cancelCreateTicket(Long orderId) {
+    Ticket ro = findTicketForOrder(orderId);
     List<TicketDomainEvent> events = ro.cancelCreate();
     domainEventPublisher.publish(ro, events);
   }
 
 
-  public void cancelTicket(long restaurantId, long ticketId) {
-    Ticket ticket = ticketRepository.findById(ticketId)
-            .orElseThrow(() -> new TicketNotFoundException(ticketId));
+  public void cancelTicket(long restaurantId, long orderId) {
+    Ticket ticket = findTicketForOrder(orderId);
     // TODO - verify restaurant id
     List<TicketDomainEvent> events = ticket.cancel();
     domainEventPublisher.publish(ticket, events);
   }
 
 
-  public void confirmCancelTicket(long restaurantId, long ticketId) {
-    Ticket ticket = ticketRepository.findById(ticketId)
-            .orElseThrow(() -> new TicketNotFoundException(ticketId));
+  public void confirmCancelTicket(long restaurantId, long orderId) {
+    Ticket ticket = findTicketForOrder(orderId);
     // TODO - verify restaurant id
     List<TicketDomainEvent> events = ticket.confirmCancel();
     domainEventPublisher.publish(ticket, events);
   }
 
-  public void undoCancel(long restaurantId, long ticketId) {
-    Ticket ticket = ticketRepository.findById(ticketId)
-            .orElseThrow(() -> new TicketNotFoundException(ticketId));
+  public void undoCancel(long restaurantId, long orderId) {
+    Ticket ticket = findTicketForOrder(orderId);
     // TODO - verify restaurant id
     List<TicketDomainEvent> events = ticket.undoCancel();
     domainEventPublisher.publish(ticket, events);
 
   }
 
-  public void beginReviseOrder(long restaurantId, Long ticketId, List<RevisedOrderLineItem> revisedOrderLineItems) {
-    Ticket ticket = ticketRepository.findById(ticketId)
-            .orElseThrow(() -> new TicketNotFoundException(ticketId));
+  public void beginReviseOrder(long restaurantId, Long orderId, List<RevisedOrderLineItem> revisedOrderLineItems) {
+    Ticket ticket = findTicketForOrder(orderId);
     // TODO - verify restaurant id
     List<TicketDomainEvent> events = ticket.beginReviseOrder(revisedOrderLineItems);
     domainEventPublisher.publish(ticket, events);
 
   }
 
-  public void undoBeginReviseOrder(long restaurantId, Long ticketId) {
-    Ticket ticket = ticketRepository.findById(ticketId)
-            .orElseThrow(() -> new TicketNotFoundException(ticketId));
+  public void undoBeginReviseOrder(long restaurantId, Long orderId) {
+    Ticket ticket = findTicketForOrder(orderId);
     // TODO - verify restaurant id
     List<TicketDomainEvent> events = ticket.undoBeginReviseOrder();
     domainEventPublisher.publish(ticket, events);
   }
 
-  public void confirmReviseTicket(long restaurantId, long ticketId, List<RevisedOrderLineItem> revisedOrderLineItems) {
-    Ticket ticket = ticketRepository.findById(ticketId)
-            .orElseThrow(() -> new TicketNotFoundException(ticketId));
+  public void confirmReviseTicket(long restaurantId, long orderId, List<RevisedOrderLineItem> revisedOrderLineItems) {
+    Ticket ticket = findTicketForOrder(orderId);
     // TODO - verify restaurant id
     List<TicketDomainEvent> events = ticket.confirmReviseTicket(revisedOrderLineItems);
     domainEventPublisher.publish(ticket, events);
   }
 
+
+  private Ticket findTicketForOrder(long orderId) {
+    return ticketRepository.findByOrderId(orderId)
+            .orElseThrow(() -> new TicketNotFoundException(orderId));
+  }
 
   // ...
 }
