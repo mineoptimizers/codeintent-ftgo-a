@@ -26,6 +26,13 @@ import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import org.mockito.ArgumentCaptor;
+import net.chrisrichardson.ftgo.orderservice.sagas.cancelorder.CancelOrderSagaData;
+import net.chrisrichardson.ftgo.orderservice.api.events.OrderState;
+import static org.mockito.Mockito.never;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertEquals;
 
 public class OrderServiceTest {
 
@@ -75,6 +82,33 @@ public class OrderServiceTest {
             Collections.singletonList(new OrderCreatedEvent(CHICKEN_VINDALOO_ORDER_DETAILS, OrderDetailsMother.DELIVERY_ADDRESS, RestaurantMother.AJANTA_RESTAURANT_NAME)));
 
     verify(sagaInstanceFactory).create(createOrderSaga, new CreateOrderSagaState(ORDER_ID, CHICKEN_VINDALOO_ORDER_DETAILS));
+  }
+
+  @Test
+  public void shouldStartCancellationRequestedWhileAwaitingApprovalOnceApproved() {
+    Order order = Order.createOrder(CONSUMER_ID, AJANTA_RESTAURANT, OrderDetailsMother.DELIVERY_INFORMATION, OrderDetailsMother.chickenVindalooLineItems()).result;
+    order.setId(ORDER_ID);
+    when(orderRepository.findById(ORDER_ID)).thenReturn(Optional.of(order));
+
+    assertTrue(orderService.deferCancelUntilApproved(ORDER_ID));
+    verify(sagaInstanceFactory, never()).create(same(cancelOrderSaga), any());
+
+    orderService.approveOrder(ORDER_ID);
+
+    assertEquals(OrderState.APPROVED, order.getState());
+    ArgumentCaptor<CancelOrderSagaData> sagaData = ArgumentCaptor.forClass(CancelOrderSagaData.class);
+    verify(sagaInstanceFactory).create(same(cancelOrderSaga), sagaData.capture());
+    assertEquals(Long.valueOf(ORDER_ID), sagaData.getValue().getOrderId());
+  }
+
+  @Test
+  public void shouldNotDeferCancelOfApprovedOrder() {
+    Order order = Order.createOrder(CONSUMER_ID, AJANTA_RESTAURANT, OrderDetailsMother.DELIVERY_INFORMATION, OrderDetailsMother.chickenVindalooLineItems()).result;
+    order.setId(ORDER_ID);
+    order.noteApproved();
+    when(orderRepository.findById(ORDER_ID)).thenReturn(Optional.of(order));
+
+    assertFalse(orderService.deferCancelUntilApproved(ORDER_ID));
   }
 
   // TODO write tests for other methods
