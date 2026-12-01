@@ -129,7 +129,8 @@ public class OrderService {
   }
 
   public void approveOrder(long orderId) {
-    updateOrder(orderId, Order::noteApproved);
+    updateOrder(orderId, order -> order.noteApproved(restaurantRepository.findById(order.getRestaurantId())
+            .orElseThrow(() -> new RestaurantNotFoundException(order.getRestaurantId()))));
     meterRegistry.ifPresent(mr -> mr.counter("approved_orders").increment());
   }
 
