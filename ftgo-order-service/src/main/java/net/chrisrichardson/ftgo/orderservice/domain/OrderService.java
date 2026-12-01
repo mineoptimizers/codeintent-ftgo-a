@@ -68,13 +68,19 @@ public class OrderService {
   @Transactional
   public Order createOrder(long consumerId, long restaurantId, DeliveryInformation deliveryInformation,
                            List<MenuItemIdAndQuantity> lineItems) {
+    return createOrder(consumerId, restaurantId, deliveryInformation, null, lineItems);
+  }
+
+  @Transactional
+  public Order createOrder(long consumerId, long restaurantId, DeliveryInformation deliveryInformation,
+                           PaymentInformation paymentInformation, List<MenuItemIdAndQuantity> lineItems) {
     Restaurant restaurant = restaurantRepository.findById(restaurantId)
             .orElseThrow(() -> new RestaurantNotFoundException(restaurantId));
 
     List<OrderLineItem> orderLineItems = makeOrderLineItems(lineItems, restaurant);
 
     ResultWithDomainEvents<Order, OrderDomainEvent> orderAndEvents =
-            Order.createOrder(consumerId, restaurant, deliveryInformation, orderLineItems);
+            Order.createOrder(consumerId, restaurant, deliveryInformation, paymentInformation, orderLineItems);
 
     Order order = orderAndEvents.result;
     orderRepository.save(order);
@@ -83,7 +89,7 @@ public class OrderService {
 
     OrderDetails orderDetails = new OrderDetails(consumerId, restaurantId, orderLineItems, order.getOrderTotal());
 
-    CreateOrderSagaState data = new CreateOrderSagaState(order.getId(), orderDetails);
+    CreateOrderSagaState data = new CreateOrderSagaState(order.getId(), orderDetails, paymentInformation);
     sagaInstanceFactory.create(createOrderSaga, data);
 
     meterRegistry.ifPresent(mr -> mr.counter("placed_orders").increment());

@@ -1,9 +1,11 @@
 package net.chrisrichardson.ftgo.orderservice.sagas.createorder;
 
 import net.chrisrichardson.ftgo.accountservice.api.AuthorizeCommand;
+import net.chrisrichardson.ftgo.common.PaymentToken;
 import net.chrisrichardson.ftgo.consumerservice.api.ValidateOrderByConsumer;
 import net.chrisrichardson.ftgo.orderservice.api.events.OrderDetails;
 import net.chrisrichardson.ftgo.orderservice.api.events.OrderLineItem;
+import net.chrisrichardson.ftgo.orderservice.domain.PaymentInformation;
 import net.chrisrichardson.ftgo.orderservice.sagaparticipants.ApproveOrderCommand;
 import net.chrisrichardson.ftgo.orderservice.sagaparticipants.RejectOrderCommand;
 import net.chrisrichardson.ftgo.kitchenservice.api.*;
@@ -23,6 +25,7 @@ public class CreateOrderSagaState {
   private Long orderId;
 
   private OrderDetails orderDetails;
+  private PaymentInformation paymentInformation;
   private long ticketId;
 
   public Long getOrderId() {
@@ -37,6 +40,11 @@ public class CreateOrderSagaState {
     this.orderDetails = orderDetails;
   }
 
+  public CreateOrderSagaState(Long orderId, OrderDetails orderDetails, PaymentInformation paymentInformation) {
+    this(orderId, orderDetails);
+    this.paymentInformation = paymentInformation;
+  }
+
   @Override
   public boolean equals(Object o) {
     return EqualsBuilder.reflectionEquals(this, o);
@@ -49,6 +57,10 @@ public class CreateOrderSagaState {
 
   public OrderDetails getOrderDetails() {
     return orderDetails;
+  }
+
+  public PaymentInformation getPaymentInformation() {
+    return paymentInformation;
   }
 
   public void setOrderId(Long orderId) {
@@ -102,7 +114,9 @@ public class CreateOrderSagaState {
   }
 
   AuthorizeCommand makeAuthorizeCommand() {
-    return new AuthorizeCommand().withConsumerId(getOrderDetails().getConsumerId()).withOrderId(getOrderId()).withOrderTotal(getOrderDetails().getOrderTotal().asString());
+    return new AuthorizeCommand().withConsumerId(getOrderDetails().getConsumerId()).withOrderId(getOrderId()).withOrderTotal(getOrderDetails().getOrderTotal().asString())
+            .withPaymentToken(paymentInformation == null || paymentInformation.getPaymentToken() == null ? null
+                    : new PaymentToken(paymentInformation.getPaymentToken()));
   }
 
   ApproveOrderCommand makeApproveOrderCommand() {
