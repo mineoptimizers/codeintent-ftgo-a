@@ -1,6 +1,7 @@
 package net.chrisrichardson.ftgo.common;
 
 import com.fasterxml.jackson.databind.JsonMappingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.eventuate.common.json.mapper.JSonMapper;
 import org.apache.commons.lang.builder.EqualsBuilder;
 import org.apache.commons.lang.builder.HashCodeBuilder;
@@ -9,6 +10,8 @@ import org.junit.BeforeClass;
 import org.junit.Test;
 
 import java.io.IOException;
+import java.math.BigDecimal;
+import java.util.Collections;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.fail;
@@ -65,7 +68,30 @@ public class MoneySerializationTest {
   }
 
   @Test
+  public void shouldSerAsNumberWhenEnabled() throws IOException {
+    ObjectMapper mapper = new ObjectMapper().registerModule(new MoneyModule(true));
+    assertEquals("{\"price\":12.34}", mapper.writeValueAsString(new MoneyContainer(new Money("12.34"))));
+    assertEquals("{\"price\":12.30}", mapper.writeValueAsString(new MoneyContainer(new Money("12.30"))));
+  }
+
+  @Test
+  public void shouldSerMoneyAmountsLikeMoney() throws IOException {
+    BigDecimal amount = new BigDecimal("61.70");
+    assertEquals("{\"orderTotal\":\"61.70\"}",
+            new ObjectMapper().registerModule(new MoneyModule(false)).writeValueAsString(Collections.singletonMap("orderTotal", amount)));
+    assertEquals("{\"orderTotal\":61.70}",
+            new ObjectMapper().registerModule(new MoneyModule(true)).writeValueAsString(Collections.singletonMap("orderTotal", amount)));
+  }
+
+  @Test
   public void shouldDe() {
+    Money price = new Money("12.34");
+    MoneyContainer mc = new MoneyContainer(price);
+    assertEquals(mc, JSonMapper.fromJson("{\"price\":12.34}", MoneyContainer.class));
+  }
+
+  @Test
+  public void shouldDeFromString() {
     Money price = new Money("12.34");
     MoneyContainer mc = new MoneyContainer(price);
     assertEquals(mc, JSonMapper.fromJson("{\"price\":\"12.34\"}", MoneyContainer.class));
