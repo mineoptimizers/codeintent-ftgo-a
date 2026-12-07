@@ -9,8 +9,14 @@ public class GetConsumerResponse extends CreateConsumerResponse {
     return name;
   }
 
-  public GetConsumerResponse(PersonName name) {
+  @Override
+  @com.fasterxml.jackson.annotation.JsonProperty("consumerId")
+  public long getConsumerId() {
+    return super.getConsumerId();
+  }
 
+  public GetConsumerResponse(long consumerId, PersonName name) {
+    super(consumerId);
     this.name = name;
   }
 }

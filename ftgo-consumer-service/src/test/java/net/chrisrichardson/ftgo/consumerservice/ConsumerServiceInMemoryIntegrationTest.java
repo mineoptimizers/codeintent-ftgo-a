@@ -77,7 +77,7 @@ public class ConsumerServiceInMemoryIntegrationTest {
             then().
             statusCode(200).
             extract().
-            path("consumerId");
+            path("id");
 
     assertNotNull(consumerId);
 
