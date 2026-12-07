@@ -15,8 +15,9 @@ public class KitchenController {
     this.kitchenService = kitchenService;
   }
 
-  @RequestMapping(path="/tickets/{ticketId}/accept", method= RequestMethod.POST)
-  public void acceptTicket(@PathVariable long ticketId, @RequestBody TicketAcceptance ticketAcceptance) {
-    kitchenService.accept(ticketId, ticketAcceptance.getReadyBy());
+  // Restaurants identify a ticket by its order's ID, which is no longer the ticket's own ID
+  @RequestMapping(path="/tickets/{orderId}/accept", method= RequestMethod.POST)
+  public void acceptTicket(@PathVariable long orderId, @RequestBody TicketAcceptance ticketAcceptance) {
+    kitchenService.accept(orderId, ticketAcceptance.getReadyBy());
   }
 }
