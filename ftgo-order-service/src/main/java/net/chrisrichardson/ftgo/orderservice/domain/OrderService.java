@@ -19,7 +19,10 @@ import org.slf4j.LoggerFactory;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 
@@ -93,10 +96,17 @@ public class OrderService {
 
 
   private List<OrderLineItem> makeOrderLineItems(List<MenuItemIdAndQuantity> lineItems, Restaurant restaurant) {
-    return lineItems.stream().map(li -> {
+    Map<String, OrderLineItem> byMenuItemId = new LinkedHashMap<>();
+    for (MenuItemIdAndQuantity li : lineItems) {
       MenuItem om = restaurant.findMenuItem(li.getMenuItemId()).orElseThrow(() -> new InvalidMenuItemIdException(li.getMenuItemId()));
-      return new OrderLineItem(li.getMenuItemId(), om.getName(), om.getPrice(), li.getQuantity());
-    }).collect(toList());
+      OrderLineItem existing = byMenuItemId.get(li.getMenuItemId());
+      if (existing != null) {
+        existing.setQuantity(existing.getQuantity() + li.getQuantity());
+      } else {
+        byMenuItemId.put(li.getMenuItemId(), new OrderLineItem(li.getMenuItemId(), om.getName(), om.getPrice(), li.getQuantity()));
+      }
+    }
+    return new ArrayList<>(byMenuItemId.values());
   }
 
 
