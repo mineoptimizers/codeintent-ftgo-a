@@ -27,13 +27,17 @@ public class KitchenService {
     restaurantRepository.save(restaurant);
   }
 
-  public void reviseMenu(long ticketId, RestaurantMenu revisedMenu) {
-    Restaurant restaurant = restaurantRepository.findById(ticketId)
-            .orElseThrow(() -> new TicketNotFoundException(ticketId));
+  public void reviseMenu(long restaurantId, RestaurantMenu revisedMenu) {
+    Restaurant restaurant = restaurantRepository.findById(restaurantId)
+            .orElseThrow(() -> new RestaurantNotFoundException(restaurantId));
     restaurant.reviseMenu(revisedMenu);
+    restaurantRepository.save(restaurant);
   }
 
   public Ticket createTicket(long restaurantId, Long ticketId, TicketDetails ticketDetails) {
+    Restaurant restaurant = restaurantRepository.findById(restaurantId)
+            .orElseThrow(() -> new RestaurantNotFoundException(restaurantId));
+    restaurant.verifyRestaurantDetails(ticketDetails);
     ResultWithDomainEvents<Ticket, TicketDomainEvent> rwe = Ticket.create(restaurantId, ticketId, ticketDetails);
     ticketRepository.save(rwe.result);
     domainEventPublisher.publish(rwe.result, rwe.events);
