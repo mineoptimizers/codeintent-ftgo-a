@@ -116,9 +116,13 @@ public class OrderService {
   public Order cancel(Long orderId) {
     Order order = orderRepository.findById(orderId)
             .orElseThrow(() -> new OrderNotFoundException(orderId));
-    CancelOrderSagaData sagaData = new CancelOrderSagaData(order.getConsumerId(), orderId, order.getOrderTotal());
-    sagaInstanceFactory.create(cancelOrderSaga, sagaData);
+    startCancel(order);
     return order;
+  }
+
+  private void startCancel(Order order) {
+    CancelOrderSagaData sagaData = new CancelOrderSagaData(order.getConsumerId(), order.getId(), order.getOrderTotal());
+    sagaInstanceFactory.create(cancelOrderSaga, sagaData);
   }
 
   private Order updateOrder(long orderId, Function<Order, List<OrderDomainEvent>> updater) {
@@ -128,14 +132,26 @@ public class OrderService {
     }).orElseThrow(() -> new OrderNotFoundException(orderId));
   }
 
+  @Transactional
   public void approveOrder(long orderId) {
-    updateOrder(orderId, Order::noteApproved);
+    Order order = updateOrder(orderId, Order::noteApproved);
     meterRegistry.ifPresent(mr -> mr.counter("approved_orders").increment());
+    if (order.takeCancelRequest())
+      startCancel(order);
   }
 
   public void rejectOrder(long orderId) {
     updateOrder(orderId, Order::noteRejected);
     meterRegistry.ifPresent(mr -> mr.counter("rejected_orders").increment());
+  }
+
+  /**
+   * If the order is still awaiting approval, records the customer's cancel request so that the cancellation starts
+   * once the order is approved, and returns true.
+   */
+  public boolean deferCancelUntilApproved(long orderId) {
+    Order order = orderRepository.findById(orderId).orElseThrow(() -> new OrderNotFoundException(orderId));
+    return order.requestCancelOnceApproved();
   }
 
   public void beginCancel(long orderId) {

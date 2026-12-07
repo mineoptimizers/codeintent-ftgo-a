@@ -42,6 +42,8 @@ public class Order {
   @Enumerated(EnumType.STRING)
   private OrderState state;
 
+  private Boolean cancelRequested;
+
   private Long consumerId;
   private Long restaurantId;
 
@@ -94,6 +96,27 @@ public class Order {
     }
   }
 
+  /**
+   * Records a customer's request to cancel an order that is still awaiting approval. Its kitchen ticket can't be
+   * cancelled until the order is approved, so the cancellation starts then. Returns false if the order is not
+   * awaiting approval.
+   */
+  public boolean requestCancelOnceApproved() {
+    if (state != APPROVAL_PENDING)
+      return false;
+    this.cancelRequested = true;
+    return true;
+  }
+
+  /**
+   * Returns whether a cancellation was requested while the order awaited approval, and clears the request.
+   */
+  public boolean takeCancelRequest() {
+    boolean requested = Boolean.TRUE.equals(cancelRequested);
+    this.cancelRequested = null;
+    return requested;
+  }
+
   public List<OrderDomainEvent> undoPendingCancel() {
     switch (state) {
       case CANCEL_PENDING:
@@ -129,6 +152,7 @@ public class Order {
     switch (state) {
       case APPROVAL_PENDING:
         this.state = REJECTED;
+        this.cancelRequested = null;
         return singletonList(new OrderRejected());
 
       default:

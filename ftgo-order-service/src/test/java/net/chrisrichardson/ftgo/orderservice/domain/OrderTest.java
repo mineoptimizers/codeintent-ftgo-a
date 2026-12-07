@@ -20,6 +20,8 @@ import static net.chrisrichardson.ftgo.orderservice.OrderDetailsMother.*;
 import static net.chrisrichardson.ftgo.orderservice.RestaurantMother.AJANTA_RESTAURANT;
 import static net.chrisrichardson.ftgo.orderservice.RestaurantMother.CHICKEN_VINDALOO_PRICE;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 public class OrderTest {
 
@@ -38,6 +40,30 @@ public class OrderTest {
 
     assertEquals(OrderState.APPROVAL_PENDING, order.getState());
     // ...
+  }
+
+  @Test
+  public void shouldRecordCancelRequestWhileAwaitingApproval() {
+    assertTrue(order.requestCancelOnceApproved());
+    assertEquals(OrderState.APPROVAL_PENDING, order.getState());
+    order.noteApproved();
+    assertTrue(order.takeCancelRequest());
+    assertFalse(order.takeCancelRequest());
+  }
+
+  @Test
+  public void shouldNotRecordCancelRequestOnceApproved() {
+    order.noteApproved();
+    assertFalse(order.requestCancelOnceApproved());
+    assertFalse(order.takeCancelRequest());
+  }
+
+  @Test
+  public void shouldDropCancelRequestWhenRejected() {
+    order.requestCancelOnceApproved();
+    order.noteRejected();
+    assertEquals(OrderState.REJECTED, order.getState());
+    assertFalse(order.takeCancelRequest());
   }
 
   @Test

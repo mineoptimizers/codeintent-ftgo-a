@@ -58,6 +58,9 @@ public class OrderCommandHandlers {
   public Message beginCancel(CommandMessage<BeginCancelCommand> cm) {
     long orderId = cm.getCommand().getOrderId();
     try {
+      // An order awaiting approval is cancelled once it is approved: its kitchen ticket can't be cancelled before then
+      if (orderService.deferCancelUntilApproved(orderId))
+        return withFailure();
       orderService.beginCancel(orderId);
       return withSuccess();
     } catch (UnsupportedStateTransitionException e) {
