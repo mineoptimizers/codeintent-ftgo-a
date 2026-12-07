@@ -1,5 +1,7 @@
 package net.chrisrichardson.ftgo.orderservice.sagas.createorder;
 
+import net.chrisrichardson.ftgo.common.PaymentToken;
+
 import net.chrisrichardson.ftgo.accountservice.api.AccountingServiceChannels;
 import net.chrisrichardson.ftgo.accountservice.api.AuthorizeCommand;
 import net.chrisrichardson.ftgo.common.CommonJsonMapperInitializer;
@@ -64,6 +66,27 @@ public class CreateOrderSagaTest {
       command(new ApproveOrderCommand(ORDER_ID)).
       to(OrderServiceChannels.COMMAND_CHANNEL)
             ;
+  }
+
+  @Test
+  public void shouldAuthorizeWithPaymentToken() {
+    given()
+        .saga(makeCreateOrderSaga(),
+                new CreateOrderSagaState(ORDER_ID, CHICKEN_VINDALOO_ORDER_DETAILS, PAYMENT_INFORMATION)).
+    expect().
+        command(makeValidateOrderByConsumer()).
+        to(ConsumerServiceChannels.consumerServiceChannel).
+    andGiven().
+        successReply().
+    expect().
+      command(new CreateTicket(AJANTA_ID, ORDER_ID, null /* FIXME */)).
+      to(KitchenServiceChannels.COMMAND_CHANNEL).
+    andGiven().
+        successReply().
+    expect().
+      command(new AuthorizeCommand().withConsumerId(CONSUMER_ID).withOrderId(ORDER_ID).withOrderTotal(CHICKEN_VINDALOO_ORDER_TOTAL.asString())
+              .withPaymentToken(new PaymentToken(PAYMENT_INFORMATION.getPaymentToken()))).
+      to(AccountingServiceChannels.accountingServiceChannel);
   }
 
   @NotNull

@@ -11,6 +11,10 @@
     },
     "orderTotal": {
       "type": "string"
+    },
+    "paymentToken": {
+      "type": "string",
+      "existingJavaType": "net.chrisrichardson.ftgo.common.PaymentToken"
     }
   },
   "required": [
